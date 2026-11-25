@@ -1,10 +1,10 @@
 import { useFocusEffect } from "@react-navigation/native";
-import { PencilSimple } from "phosphor-react-native";
+import { CheckCircle, CircleDashed, PencilSimple } from "phosphor-react-native";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, ActionSheetIOS, Alert, Platform, StyleSheet, View } from "react-native";
 import type { GoalLogOut } from "../api";
 import { PushedHeader, Screen } from "../components/common";
-import { AppText, Button, Card, EmptyText, ErrorText, IconButton, Pill, PriorityChip, Segmented } from "../components/ui";
+import { AppText, Button, Card, EmptyText, ErrorText, IconButton, Pill, PriorityChip } from "../components/ui";
 import { formatGoalTime, formatLogDate, getEmotionLabel, getLogMeaning, NEGATIVE_EMOTIONS } from "../lib/format";
 import type { RootScreenProps } from "../navigation";
 import { useAppState } from "../state/AppState";
@@ -20,7 +20,8 @@ export function TaskJournalScreen({ navigation, route }: RootScreenProps<"TaskJo
   const [logs, setLogs] = useState<GoalLogOut[]>([]);
   const [logsLoading, setLogsLoading] = useState(true);
   const [showEdit, setShowEdit] = useState(false);
-  const [showJournal, setShowJournal] = useState(false);
+  // "completed" = opened straight after Mark complete, so it can be skipped.
+  const [journalMode, setJournalMode] = useState<"closed" | "entry" | "completed">("closed");
 
   const reload = useCallback(async () => {
     setLogsLoading(true);
@@ -77,6 +78,11 @@ export function TaskJournalScreen({ navigation, route }: RootScreenProps<"TaskJo
     }
   }
 
+  async function toggleComplete() {
+    const updated = await setGoalCompleted(current, !current.completed);
+    if (updated?.completed) setJournalMode("completed");
+  }
+
   async function askAster() {
     await openAssistant(current);
     navigation.navigate("Tabs", { screen: "Aster" });
@@ -94,9 +100,7 @@ export function TaskJournalScreen({ navigation, route }: RootScreenProps<"TaskJo
         }
         footer={
           <>
-            {!current.completed ? (
-              <Button label="Add journal entry" onPress={() => setShowJournal(true)} style={styles.flex} />
-            ) : null}
+            <Button label="Add journal entry" onPress={() => setJournalMode("entry")} style={styles.flex} />
             <Button label="Ask Aster" variant="secondary" onPress={askAster} style={styles.flex} />
           </>
         }
@@ -119,23 +123,42 @@ export function TaskJournalScreen({ navigation, route }: RootScreenProps<"TaskJo
           </Card>
         ) : null}
 
-        <Card style={styles.card}>
-          <AppText variant="cardTitle">Task status</AppText>
-          <AppText variant="meta" style={styles.cardBody}>
-            Mark the task complete only when the task itself is finished.
-          </AppText>
-          <Segmented
-            options={[
-              { label: "Open", value: "open" },
-              { label: "Completed", value: "completed" },
-            ]}
-            value={current.completed ? "completed" : "open"}
-            onChange={(value) => setGoalCompleted(current, value === "completed")}
-            style={styles.segmented}
+        <View
+          style={[
+            styles.statusCard,
+            current.completed
+              ? { backgroundColor: colors.lowBg, borderColor: colors.low }
+              : { backgroundColor: colors.raised, borderColor: colors.line },
+          ]}
+        >
+          <View style={styles.statusRow}>
+            {current.completed ? (
+              <CheckCircle size={28} color={colors.low} weight="fill" />
+            ) : (
+              <CircleDashed size={28} color={colors.nd} />
+            )}
+            <View style={styles.flex}>
+              <AppText variant="cardTitle" color={current.completed ? colors.low : colors.ink}>
+                {current.completed ? "Completed" : "Open"}
+              </AppText>
+              <AppText variant="meta">
+                {current.completed
+                  ? current.completed_at
+                    ? `Finished ${formatLogDate(current.completed_at)}`
+                    : "Finished"
+                  : "Mark it complete only when the task itself is finished."}
+              </AppText>
+            </View>
+          </View>
+          <Button
+            label={current.completed ? "Reopen task" : "Mark complete"}
+            variant={current.completed ? "secondary" : "soft"}
+            onPress={toggleComplete}
+            loading={loading}
+            style={styles.statusButton}
           />
-          {loading ? <ActivityIndicator color={colors.accentText} style={styles.loader} /> : null}
           <ErrorText>{error}</ErrorText>
-        </Card>
+        </View>
 
         <View style={styles.timelineHeader}>
           <AppText variant="cardTitle">Journal timeline</AppText>
@@ -175,8 +198,9 @@ export function TaskJournalScreen({ navigation, route }: RootScreenProps<"TaskJo
 
       <AddTaskSheet visible={showEdit} goal={current} onClose={() => setShowEdit(false)} onDeleted={navigation.goBack} />
       <AddJournalSheet
-        goal={showJournal ? current : null}
-        onClose={() => setShowJournal(false)}
+        goal={journalMode === "closed" ? null : current}
+        justCompleted={journalMode === "completed"}
+        onClose={() => setJournalMode("closed")}
         onSaved={(log) => setLogs((existing) => [log, ...existing])}
       />
     </>
@@ -189,8 +213,9 @@ const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12, marginBottom: 16 },
   card: { marginBottom: 12 },
   cardBody: { marginTop: 6 },
-  segmented: { marginTop: 12 },
-  loader: { marginTop: 8 },
+  statusCard: { borderRadius: radius.card, borderWidth: 1, padding: 16, marginBottom: 12 },
+  statusRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  statusButton: { marginTop: 14 },
   timelineHeader: { marginTop: 12, marginBottom: 12 },
   entry: { flexDirection: "row", gap: 12 },
   rail: { width: 12, alignItems: "center" },

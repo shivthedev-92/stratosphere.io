@@ -1,18 +1,30 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { CheckCircle } from "phosphor-react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import type { EmotionLabel, GoalLogOut, GoalOut } from "../api";
 import { AppText, Button, ErrorText, Field, FieldLabel, Segmented, Sheet } from "../components/ui";
 import { EMOTION_OPTIONS } from "../lib/format";
 import { useAppState } from "../state/AppState";
 import { fonts, radius, useTheme } from "../theme";
 
-/** Screen 6: Add journal entry. */
+type Meaning = "yes" | "unsure" | "no";
+
+const MEANING_TO_SOULFUL: Record<Meaning, boolean | null> = { yes: true, unsure: null, no: false };
+
+/**
+ * Screen 6: Add journal entry. A reflection is "how did it go this time";
+ * it never completes the task. Completing is its own control (the status
+ * circle on Today, Mark complete in the task journal), which then opens this
+ * sheet with `justCompleted` so the reflection can be skipped.
+ */
 export function AddJournalSheet({
   goal,
+  justCompleted = false,
   onClose,
   onSaved,
 }: {
   goal: GoalOut | null;
+  justCompleted?: boolean;
   onClose: () => void;
   onSaved?: (log: GoalLogOut) => void;
 }) {
@@ -20,8 +32,7 @@ export function AddJournalSheet({
   const { addReflection, loading, error, setError } = useAppState();
   const [reflection, setReflection] = useState("");
   const [emotion, setEmotion] = useState<EmotionLabel | null>(null);
-  const [meaningful, setMeaningful] = useState<"yes" | "no">("yes");
-  const [completeTask, setCompleteTask] = useState(false);
+  const [meaningful, setMeaningful] = useState<Meaning>("yes");
 
   useEffect(() => {
     if (!goal) return;
@@ -29,16 +40,14 @@ export function AddJournalSheet({
     setReflection("");
     setEmotion(null);
     setMeaningful("yes");
-    setCompleteTask(false);
   }, [goal, setError]);
 
   async function save() {
     if (!goal) return;
     const log = await addReflection(goal, {
       reflection,
-      soulful: meaningful === "yes",
+      soulful: MEANING_TO_SOULFUL[meaningful],
       emotionLabel: emotion,
-      completeTask,
     });
     if (log) {
       onSaved?.(log);
@@ -50,10 +59,23 @@ export function AddJournalSheet({
     <Sheet
       visible={goal !== null}
       onClose={onClose}
-      title="Add journal entry"
+      title={justCompleted ? "Want to reflect on it?" : "Add journal entry"}
       subtitle={goal?.title}
-      footer={<Button label="Save entry" onPress={save} loading={loading} disabled={!reflection.trim()} style={styles.flex} />}
+      footer={
+        <>
+          {justCompleted ? <Button label="Skip" variant="secondary" onPress={onClose} style={styles.flex} /> : null}
+          <Button label="Save entry" onPress={save} loading={loading} disabled={!reflection.trim()} style={styles.flex} />
+        </>
+      }
     >
+      {justCompleted ? (
+        <View style={styles.doneBanner}>
+          <CheckCircle size={20} color={colors.low} weight="fill" />
+          <AppText variant="label" color={colors.low}>
+            Marked complete
+          </AppText>
+        </View>
+      ) : null}
       <Field
         journal
         multiline
@@ -91,24 +113,13 @@ export function AddJournalSheet({
       <Segmented
         options={[
           { label: "Yes", value: "yes" },
+          { label: "Unsure", value: "unsure" },
           { label: "No", value: "no" },
         ]}
         value={meaningful}
         onChange={setMeaningful}
       />
 
-      <View style={[styles.switchRow, { backgroundColor: colors.raised, borderColor: colors.line }]}>
-        <View style={styles.flex}>
-          <AppText variant="label">Mark task complete</AppText>
-          <AppText variant="meta">Only when the task itself is finished.</AppText>
-        </View>
-        <Switch
-          value={completeTask}
-          onValueChange={setCompleteTask}
-          trackColor={{ true: colors.accent, false: colors.line }}
-          accessibilityLabel="Mark task complete"
-        />
-      </View>
       <ErrorText>{error}</ErrorText>
     </Sheet>
   );
@@ -120,13 +131,5 @@ const styles = StyleSheet.create({
   textarea: { minHeight: 150 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.full, borderWidth: 1, justifyContent: "center" },
-  switchRow: {
-    marginTop: 20,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    borderRadius: radius.control,
-    borderWidth: 1,
-    padding: 14,
-  },
+  doneBanner: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 },
 });

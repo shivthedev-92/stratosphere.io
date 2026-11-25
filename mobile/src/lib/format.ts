@@ -122,8 +122,16 @@ export function parseTimeInput(value: string) {
   return date;
 }
 
+/**
+ * The picked local date + time as a UTC ISO string. Sending "2026-10-09T17:00:00"
+ * without an offset made the server read it as UTC, so 5 pm in India was saved
+ * as 10:30 pm. The web sends toISOString() too.
+ */
 export function formatScheduledFor(dateValue: string, timeValue: string) {
-  return `${dateValue}T${timeValue || "09:00"}:00`;
+  const day = parseDateInput(dateValue);
+  const [hours, minutes] = (timeValue || "09:00").split(":").map(Number);
+  day.setHours(Number.isFinite(hours) ? hours : 9, Number.isFinite(minutes) ? minutes : 0, 0, 0);
+  return day.toISOString();
 }
 
 export function getTaskScheduledDate(goal: GoalOut) {

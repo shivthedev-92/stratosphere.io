@@ -52,7 +52,8 @@ export type GoalUpdate = GoalCreate & {
 };
 
 export type GoalLogCreate = {
-  completed: boolean;
+  // No "completed": the server records whether the task was complete when the
+  // reflection was written. Completing a task is its own action (updateGoal).
   reflection: string;
   soulful?: boolean | null;
   emotion_label?: EmotionLabel | null;
@@ -234,6 +235,11 @@ export const api = {
 
   markAllNotificationsRead: (token: string) =>
     request<NotificationSummaryOut>("/notifications/read-all", token, {
+      method: "PATCH",
+    }),
+
+  clearAllNotifications: (token: string) =>
+    request<NotificationSummaryOut>("/notifications/clear-all", token, {
       method: "PATCH",
     }),
 

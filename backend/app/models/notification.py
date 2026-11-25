@@ -36,4 +36,6 @@ class Notification(Base):
     # The Telegram message that delivered it, so a reply to that message can
     # be saved as a reflection on the reminder's task.
     telegram_message_id = Column(BigInteger, nullable=True)
+    # Set by "Clear all": hidden from the panel, kept for Telegram replies.
+    cleared_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

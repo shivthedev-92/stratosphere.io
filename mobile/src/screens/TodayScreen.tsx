@@ -27,11 +27,15 @@ type Filter = "today" | "all" | "completed";
 export function TodayScreen({ navigation }: TabScreenProps<"Today">) {
   const { colors } = useTheme();
   const tabBarHeight = useBottomTabBarHeight();
-  const { user, goals, latestLogByGoalId, unreadNotifications, loading, error, refresh } = useAppState();
+  const { user, goals, latestLogByGoalId, unreadNotifications, loading, error, refresh, setGoalCompleted } =
+    useAppState();
   const [filter, setFilter] = useState<Filter>("today");
   const [showAddTask, setShowAddTask] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [reflectGoal, setReflectGoal] = useState<GoalOut | null>(null);
+  const [reflect, setReflect] = useState<{ goal: GoalOut; justCompleted: boolean } | null>(null);
+  // One card is expanded at a time. undefined = "the first card", as in the
+  // design; null = the user collapsed everything.
+  const [expandedId, setExpandedId] = useState<string | null | undefined>(undefined);
   const [quoteIndex, setQuoteIndex] = useState(0);
 
   useEffect(() => {
@@ -55,6 +59,36 @@ export function TodayScreen({ navigation }: TabScreenProps<"Today">) {
   const todayTotal = todayDone + todayOpen;
   const progress = todayTotal ? todayDone / todayTotal : 0;
   const visibleGoals = filter === "today" ? datedToday : filter === "completed" ? completedGoals : goals;
+  const listedGoals = filter === "today" ? [...visibleGoals, ...stillOpen] : visibleGoals;
+  const openCardId = expandedId === undefined ? listedGoals[0]?.id : expandedId;
+
+  function changeFilter(next: Filter) {
+    setFilter(next);
+    setExpandedId(undefined);
+  }
+
+  // Completing is its own action; finishing is the natural moment to reflect,
+  // so the sheet opens straight after and can be skipped. Reopening is silent.
+  async function toggleComplete(goal: GoalOut) {
+    const updated = await setGoalCompleted(goal, !goal.completed);
+    if (updated?.completed) setReflect({ goal: updated, justCompleted: true });
+  }
+
+  function renderCard(goal: GoalOut, note?: string) {
+    return (
+      <GoalCard
+        key={goal.id}
+        goal={goal}
+        latestLog={latestLogByGoalId[goal.id]}
+        note={note}
+        expanded={openCardId === goal.id}
+        onToggleExpanded={() => setExpandedId(openCardId === goal.id ? null : goal.id)}
+        onToggleComplete={() => toggleComplete(goal)}
+        onReflect={() => setReflect({ goal, justCompleted: false })}
+        onView={() => navigation.navigate("TaskJournal", { goalId: goal.id })}
+      />
+    );
+  }
 
   if (!user) return null;
 
@@ -110,7 +144,7 @@ export function TodayScreen({ navigation }: TabScreenProps<"Today">) {
             { label: `Completed (${completedGoals.length})`, value: "completed" },
           ]}
           value={filter}
-          onChange={setFilter}
+          onChange={changeFilter}
           style={styles.segmented}
         />
 
@@ -124,31 +158,14 @@ export function TodayScreen({ navigation }: TabScreenProps<"Today">) {
                 : "No action items yet."}
           </EmptyText>
         ) : (
-          visibleGoals.map((goal) => (
-            <GoalCard
-              key={goal.id}
-              goal={goal}
-              latestLog={latestLogByGoalId[goal.id]}
-              onReflect={() => setReflectGoal(goal)}
-              onView={() => navigation.navigate("TaskJournal", { goalId: goal.id })}
-            />
-          ))
+          visibleGoals.map((goal) => renderCard(goal))
         )}
         {filter === "today" && stillOpen.length > 0 ? (
           <>
             <AppText variant="eyebrow" style={styles.groupLabel}>
               Still open ({stillOpen.length})
             </AppText>
-            {stillOpen.map((goal) => (
-              <GoalCard
-                key={goal.id}
-                goal={goal}
-                latestLog={latestLogByGoalId[goal.id]}
-                note={carriedOverLabel(goal, now)}
-                onReflect={() => setReflectGoal(goal)}
-                onView={() => navigation.navigate("TaskJournal", { goalId: goal.id })}
-              />
-            ))}
+            {stillOpen.map((goal) => renderCard(goal, carriedOverLabel(goal, now)))}
           </>
         ) : null}
       </Screen>
@@ -169,9 +186,13 @@ export function TodayScreen({ navigation }: TabScreenProps<"Today">) {
       <AddTaskSheet
         visible={showAddTask}
         onClose={() => setShowAddTask(false)}
-        onSaved={() => setFilter("all")}
+        onSaved={() => changeFilter("all")}
       />
-      <AddJournalSheet goal={reflectGoal} onClose={() => setReflectGoal(null)} />
+      <AddJournalSheet
+        goal={reflect?.goal ?? null}
+        justCompleted={reflect?.justCompleted}
+        onClose={() => setReflect(null)}
+      />
       <NotificationsSheet visible={showNotifications} onClose={() => setShowNotifications(false)} />
     </View>
   );

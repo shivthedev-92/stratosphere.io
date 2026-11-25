@@ -19,7 +19,6 @@ export type ReflectionInput = {
   reflection: string;
   soulful: boolean | null;
   emotionLabel: EmotionLabel | null;
-  completeTask: boolean;
 };
 
 function errorMessage(err: unknown, fallback: string) {
@@ -191,12 +190,13 @@ function useAppStateValue() {
     }
   }
 
+  /** Marks a task complete or reopens it. Returns the updated task, or null on failure. */
   async function setGoalCompleted(goal: GoalOut, completed: boolean) {
-    if (!token || loading) return;
+    if (!token || loading) return null;
     setLoading(true);
     setError("");
     try {
-      await api.updateGoal(token, goal.id, {
+      const updated = await api.updateGoal(token, goal.id, {
         title: goal.title,
         emoji: goal.emoji,
         notes: goal.notes,
@@ -206,8 +206,10 @@ function useAppStateValue() {
         completed,
       });
       await loadDashboard(token);
+      return updated;
     } catch (err) {
       setError(errorMessage(err, "Could not update task status."));
+      return null;
     } finally {
       setLoading(false);
     }
@@ -239,32 +241,19 @@ function useAppStateValue() {
     }
   }
 
+  // A reflection is "how did it go this time". It never completes the task,
+  // and completed tasks can still be reflected on (the web invites one right
+  // after Mark complete).
   async function addReflection(goal: GoalOut, input: ReflectionInput) {
     if (!token || !input.reflection.trim()) return null;
-    if (goal.completed) {
-      setError("Completed tasks cannot receive new reflections.");
-      return null;
-    }
     setLoading(true);
     setError("");
     try {
       const log = await api.createGoalLog(token, goal.id, {
-        completed: input.completeTask,
         reflection: input.reflection.trim(),
         soulful: input.soulful,
         emotion_label: input.emotionLabel,
       });
-      if (input.completeTask) {
-        await api.updateGoal(token, goal.id, {
-          title: goal.title,
-          emoji: goal.emoji,
-          notes: goal.notes,
-          is_timed: goal.is_timed,
-          scheduled_for: goal.scheduled_for,
-          priority: goal.priority,
-          completed: true,
-        });
-      }
       await loadDashboard(token);
       return log;
     } catch (err) {
@@ -284,6 +273,18 @@ function useAppStateValue() {
       setUnreadNotifications(0);
     } catch (err) {
       setError(errorMessage(err, "Could not update notifications."));
+    }
+  }
+
+  // Hides everything in the panel; reminders that have not arrived yet are kept.
+  async function clearAllNotifications() {
+    if (!token) return;
+    try {
+      await api.clearAllNotifications(token);
+      setNotifications([]);
+      setUnreadNotifications(0);
+    } catch (err) {
+      setError(errorMessage(err, "Could not clear notifications."));
     }
   }
 
@@ -418,6 +419,7 @@ function useAppStateValue() {
     loadGoalLogs,
     addReflection,
     markAllNotificationsRead,
+    clearAllNotifications,
     acknowledgeNotification,
     chatHistory,
     chatLoading,

@@ -352,6 +352,18 @@ export default function DashboardPage() {
     );
   }
 
+  // Hides everything in the panel; reminders that have not arrived yet are kept.
+  async function handleClearAllNotifications() {
+    if (!window.confirm("Clear all notifications? Upcoming reminders will still arrive on time.")) return;
+    try {
+      await api.clearAllNotifications();
+      setNotifications([]);
+      setUnreadNotifications(0);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not clear notifications");
+    }
+  }
+
   async function handleAcknowledgeNotification(notification: NotificationOut) {
     const updated = await api.acknowledgeNotification(notification.id);
     setNotifications((current) => current.map((item) => (item.id === updated.id ? updated : item)));
@@ -610,6 +622,14 @@ export default function DashboardPage() {
                   >
                     Read all
                   </button>
+                  {notifications.length > 0 ? (
+                    <button
+                      onClick={handleClearAllNotifications}
+                      className="rounded-control border border-line-strong px-3 py-2 text-sm font-semibold transition-colors hover:border-fg-subtle"
+                    >
+                      Clear all
+                    </button>
+                  ) : null}
                   <button
                     onClick={() => setShowNotifications(false)}
                     className="rounded-control border border-line-strong px-3 py-2 text-sm font-semibold transition-colors hover:border-fg-subtle"
@@ -620,7 +640,7 @@ export default function DashboardPage() {
               </div>
               <div className="mt-4 max-h-[58vh] overflow-y-auto divide-y divide-line pr-1">
                 {notifications.length === 0 ? (
-                  <p className="py-4 text-sm text-fg-muted">No notifications yet.</p>
+                  <p className="py-4 text-sm text-fg-muted">You&apos;re all caught up.</p>
                 ) : (
                   notifications.slice(0, 20).map((notification) => (
                     <div key={notification.id} className="flex gap-3 py-3">

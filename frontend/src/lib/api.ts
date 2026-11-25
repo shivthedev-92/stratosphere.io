@@ -393,6 +393,11 @@ export const api = {
       method: "PATCH",
     }),
 
+  clearAllNotifications: () =>
+    request<NotificationSummaryOut>("/notifications/clear-all", {
+      method: "PATCH",
+    }),
+
   goals: () => request<GoalOut[]>("/goals"),
 
   goal: (goalId: string) => request<GoalOut>(`/goals/${goalId}`),

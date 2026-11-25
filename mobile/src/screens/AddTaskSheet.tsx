@@ -1,5 +1,5 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { CalendarBlank, Clock, X } from "phosphor-react-native";
+import { CalendarBlank, Clock } from "phosphor-react-native";
 import { useEffect, useState } from "react";
 import { Alert, Platform, Pressable, StyleSheet, View } from "react-native";
 import type { GoalOut, Priority } from "../api";
@@ -43,6 +43,8 @@ export function AddTaskSheet({
   const [date, setDate] = useState("");
   const [time, setTime] = useState("09:00");
   const [picker, setPicker] = useState<"date" | "time" | null>(null);
+  // Once the person picks a time themselves, choosing another day keeps it.
+  const [timeTouched, setTimeTouched] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -54,7 +56,29 @@ export function AddTaskSheet({
     setPriority(goal?.priority ?? "medium");
     setDate(goal ? getTaskScheduledDate(goal) : (presetDate ?? ""));
     setTime(goal ? getTaskScheduledTime(goal) : "09:00");
+    setTimeTouched(Boolean(goal?.is_timed));
   }, [visible, goal, presetDate, setError]);
+
+  const dayChoice = getDayChoice(date);
+
+  function chooseDay(choice: DayChoice) {
+    if (choice === "none") {
+      setDate("");
+      setPicker(null);
+      return;
+    }
+    const day = new Date();
+    if (choice === "tomorrow") day.setDate(day.getDate() + 1);
+    if (choice === "other") {
+      // Keep a day already picked; otherwise start two days out so it reads
+      // as "another day" and the calendar opens near it.
+      if (dayChoice === "other") return;
+      day.setDate(day.getDate() + 2);
+    }
+    setDate(formatDateInput(day));
+    if (!timeTouched) setTime(choice === "today" ? nextWholeHour() : "09:00");
+    if (choice === "other" && Platform.OS !== "ios") setPicker("date");
+  }
 
   async function save() {
     if (!title.trim()) return;
@@ -91,9 +115,8 @@ export function AddTaskSheet({
   }
 
   const pickerProps = {
-    display: Platform.OS === "ios" ? ("spinner" as const) : ("default" as const),
     themeVariant: name === "night" ? ("dark" as const) : ("light" as const),
-    textColor: colors.ink,
+    accentColor: colors.accent,
   };
 
   return (
@@ -116,6 +139,124 @@ export function AddTaskSheet({
     >
       <FieldLabel>Task title</FieldLabel>
       <Field value={title} onChangeText={setTitle} placeholder="Task title" returnKeyType="done" />
+
+      <FieldLabel>When</FieldLabel>
+      <View style={styles.dayRow} accessibilityRole="radiogroup">
+        {DAY_CHOICES.map((choice) => {
+          const selected = choice.value === dayChoice;
+          return (
+            <Pressable
+              key={choice.value}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              onPress={() => chooseDay(choice.value)}
+              style={[
+                styles.dayChip,
+                { backgroundColor: selected ? colors.accentSoft : colors.raised, borderColor: selected ? colors.accent : colors.line },
+              ]}
+            >
+              <AppText variant="label" color={selected ? colors.accentText : colors.muted} style={selected && styles.bold}>
+                {choice.label}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
+      {date ? (
+        Platform.OS === "ios" ? (
+          // Compact native pickers open their calendar / wheel in place, so
+          // nothing appears at the bottom of the form.
+          <View style={styles.dateRow}>
+            <View style={styles.flex}>
+              <AppText variant="meta" style={styles.pickerLabel}>
+                Date
+              </AppText>
+              <View style={[styles.whenRow, styles.noTopMargin, { backgroundColor: colors.raised, borderColor: colors.line }]}>
+                <CalendarBlank size={18} color={colors.muted} />
+                <DateTimePicker
+                  {...pickerProps}
+                  mode="date"
+                  display="compact"
+                  value={parseDateInput(date)}
+                  onValueChange={(_, selected) => setDate(formatDateInput(selected))}
+                  style={styles.compactPicker}
+                />
+              </View>
+            </View>
+            <View style={styles.flex}>
+              <AppText variant="meta" style={styles.pickerLabel}>
+                Reminder time
+              </AppText>
+              <View style={[styles.whenRow, styles.noTopMargin, { backgroundColor: colors.raised, borderColor: colors.line }]}>
+                <Clock size={18} color={colors.muted} />
+                <DateTimePicker
+                  {...pickerProps}
+                  mode="time"
+                  display="compact"
+                  value={parseTimeInput(time)}
+                  onValueChange={(_, selected) => {
+                    setTime(formatTimeInput(selected));
+                    setTimeTouched(true);
+                  }}
+                  style={styles.compactPicker}
+                />
+              </View>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.dateRow}>
+            <View style={styles.flex}>
+              <PickerField
+                icon="date"
+                value={parseDateInput(date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
+                placeholder="Date"
+                onPress={() => setPicker("date")}
+              />
+            </View>
+            <View style={styles.flex}>
+              <PickerField
+                icon="time"
+                value={parseTimeInput(time).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+                placeholder="Time"
+                onPress={() => setPicker("time")}
+              />
+            </View>
+          </View>
+        )
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => chooseDay("today")}
+          style={({ pressed }) => [
+            styles.whenRow,
+            styles.addWhen,
+            { borderColor: colors.lineStrong },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Clock size={18} color={colors.accentText} />
+          <AppText variant="label" color={colors.accentText} style={styles.bold}>
+            Add a date and time
+          </AppText>
+        </Pressable>
+      )}
+      {Platform.OS !== "ios" && picker ? (
+        // Android shows these as dialogs, so their place in the layout does not matter.
+        <DateTimePicker
+          {...pickerProps}
+          mode={picker}
+          value={picker === "date" ? parseDateInput(date) : parseTimeInput(time)}
+          onDismiss={() => setPicker(null)}
+          onValueChange={(_, selected) => {
+            setPicker(null);
+            if (picker === "date") setDate(formatDateInput(selected));
+            else {
+              setTime(formatTimeInput(selected));
+              setTimeTouched(true);
+            }
+          }}
+        />
+      ) : null}
 
       <FieldLabel>Icon</FieldLabel>
       <View style={styles.iconGrid} accessibilityRole="radiogroup">
@@ -173,61 +314,34 @@ export function AddTaskSheet({
         })}
       </View>
 
-      <View style={styles.dateRow}>
-        <View style={styles.flex}>
-          <FieldLabel>Calendar date</FieldLabel>
-          <PickerField
-            icon="date"
-            value={date ? parseDateInput(date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : ""}
-            placeholder="Optional date"
-            onPress={() => setPicker(picker === "date" ? null : "date")}
-            onClear={
-              date
-                ? () => {
-                    setDate("");
-                    setTime("09:00");
-                    setPicker(null);
-                  }
-                : undefined
-            }
-          />
-        </View>
-        <View style={styles.flex}>
-          <FieldLabel>Reminder time</FieldLabel>
-          <PickerField
-            icon="time"
-            value={date ? parseTimeInput(time).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : ""}
-            placeholder="Pick a date first"
-            disabled={!date}
-            onPress={() => setPicker(picker === "time" ? null : "time")}
-          />
-        </View>
-      </View>
-      {picker === "date" ? (
-        <DateTimePicker
-          {...pickerProps}
-          mode="date"
-          value={parseDateInput(date)}
-          onChange={(_, selected) => {
-            if (Platform.OS !== "ios") setPicker(null);
-            if (selected) setDate(formatDateInput(selected));
-          }}
-        />
-      ) : null}
-      {picker === "time" ? (
-        <DateTimePicker
-          {...pickerProps}
-          mode="time"
-          value={parseTimeInput(time)}
-          onChange={(_, selected) => {
-            if (Platform.OS !== "ios") setPicker(null);
-            if (selected) setTime(formatTimeInput(selected));
-          }}
-        />
-      ) : null}
       <ErrorText>{error}</ErrorText>
     </Sheet>
   );
+}
+
+type DayChoice = "none" | "today" | "tomorrow" | "other";
+
+const DAY_CHOICES: Array<{ label: string; value: DayChoice }> = [
+  { label: "No time", value: "none" },
+  { label: "Today", value: "today" },
+  { label: "Tomorrow", value: "tomorrow" },
+  { label: "Other day", value: "other" },
+];
+
+function getDayChoice(date: string): DayChoice {
+  if (!date) return "none";
+  const today = new Date();
+  const tomorrow = new Date();
+  tomorrow.setDate(today.getDate() + 1);
+  if (date === formatDateInput(today)) return "today";
+  if (date === formatDateInput(tomorrow)) return "tomorrow";
+  return "other";
+}
+
+/** "HH:00" for the next full hour, so "Today" never defaults to a time already past. */
+function nextWholeHour() {
+  const hour = Math.min(new Date().getHours() + 1, 23);
+  return `${String(hour).padStart(2, "0")}:00`;
 }
 
 function PickerField({
@@ -235,34 +349,24 @@ function PickerField({
   value,
   placeholder,
   onPress,
-  onClear,
-  disabled,
 }: {
   icon: "date" | "time";
   value: string;
   placeholder: string;
   onPress: () => void;
-  onClear?: () => void;
-  disabled?: boolean;
 }) {
   const { colors } = useTheme();
   const Glyph = icon === "date" ? CalendarBlank : Clock;
   return (
     <Pressable
       accessibilityRole="button"
-      disabled={disabled}
       onPress={onPress}
-      style={[styles.pickerField, { backgroundColor: colors.raised, borderColor: colors.line }, disabled && styles.disabled]}
+      style={[styles.pickerField, { backgroundColor: colors.raised, borderColor: colors.line }]}
     >
       <Glyph size={18} color={colors.muted} />
       <AppText variant="body" color={value ? colors.ink : colors.subtle} numberOfLines={1} style={styles.flex}>
         {value || placeholder}
       </AppText>
-      {onClear ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Clear date" hitSlop={10} onPress={onClear}>
-          <X size={16} color={colors.subtle} />
-        </Pressable>
-      ) : null}
     </Pressable>
   );
 }
@@ -270,7 +374,6 @@ function PickerField({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   bold: { fontFamily: fonts.semibold },
-  disabled: { opacity: 0.5 },
   footer: { flex: 1, gap: 4 },
   iconGrid: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   iconTile: {
@@ -293,7 +396,34 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
   },
-  dateRow: { flexDirection: "row", gap: 10 },
+  dayRow: { flexDirection: "row", gap: 6 },
+  dayChip: {
+    flex: 1,
+    minHeight: hitTarget,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+  },
+  whenRow: {
+    marginTop: 10,
+    minHeight: 52,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  addWhen: { justifyContent: "center", borderStyle: "dashed" },
+  pressed: { opacity: 0.7 },
+  pickerLabel: { marginBottom: 6 },
+  noTopMargin: { marginTop: 0 },
+  // Compact iOS pickers size themselves, but in a flex row they can collapse
+  // to zero width; give them room explicitly.
+  compactPicker: { minWidth: 100, flexShrink: 0 },
+  dateRow: { flexDirection: "row", gap: 10, marginTop: 10 },
   pickerField: {
     minHeight: 52,
     borderRadius: radius.control,

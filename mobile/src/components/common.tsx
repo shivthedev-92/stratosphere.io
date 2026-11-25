@@ -119,15 +119,27 @@ export function PriorityTile({ goal, size = 40 }: { goal: GoalOut; size?: number
   );
 }
 
+/**
+ * Today's task card (screen 3). Collapsed it is a single row; only the
+ * expanded card shows the latest reflection and the Reflect / View buttons,
+ * so the list stays scannable. The status circle is its own one-tap control
+ * for Mark complete / Reopen, separate from reflecting.
+ */
 export function GoalCard({
   goal,
   latestLog,
+  expanded,
+  onToggleExpanded,
+  onToggleComplete,
   onReflect,
   onView,
   note,
 }: {
   goal: GoalOut;
   latestLog?: GoalLogOut;
+  expanded: boolean;
+  onToggleExpanded: () => void;
+  onToggleComplete: () => void;
   onReflect: () => void;
   onView: () => void;
   /** Optional second meta line, e.g. "Open since Tue · 3 days". */
@@ -139,42 +151,62 @@ export function GoalCard({
     <View
       style={[
         styles.goalCard,
-        { backgroundColor: colors.raised, borderColor: colors.line },
+        { backgroundColor: colors.raised, borderColor: expanded ? colors.lineStrong : colors.line },
         goal.completed && styles.completed,
       ]}
     >
-      <Pressable accessibilityRole="button" onPress={onView} style={styles.goalRow}>
-        <PriorityTile goal={goal} />
-        <View style={styles.goalText}>
-          <AppText
-            variant="cardTitle"
-            numberOfLines={2}
-            style={[styles.goalTitle, goal.completed && styles.struck]}
-          >
-            {goal.title}
-          </AppText>
-          <AppText variant="meta" numberOfLines={1}>
-            {meta.label} · {formatGoalTime(goal)}
-          </AppText>
-          {note ? (
-            <AppText variant="meta" numberOfLines={1} color={colors.muted}>
-              {note}
+      <View style={styles.goalRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          accessibilityHint={expanded ? "Collapses the task" : "Shows the latest reflection and actions"}
+          onPress={onToggleExpanded}
+          style={styles.goalMain}
+        >
+          <PriorityTile goal={goal} />
+          <View style={styles.goalText}>
+            <AppText
+              variant="cardTitle"
+              numberOfLines={expanded ? 3 : 1}
+              style={[styles.goalTitle, goal.completed && styles.struck]}
+            >
+              {goal.title}
             </AppText>
-          ) : null}
-        </View>
-        <StatusIcon completed={goal.completed} />
-      </Pressable>
-      {latestLog ? (
-        <View style={[styles.latestLog, { backgroundColor: colors.sunken }]}>
-          <AppText variant="journal" color={colors.muted} numberOfLines={2} style={styles.latestLogText}>
-            {latestLog.reflection}
-          </AppText>
-        </View>
-      ) : null}
-      <View style={styles.goalActions}>
-        {!goal.completed ? <Button label="Reflect" variant="soft" compact onPress={onReflect} style={styles.flex} /> : null}
-        <Button label="View" variant="secondary" compact onPress={onView} style={styles.flex} />
+            <AppText variant="meta" numberOfLines={1}>
+              {meta.label} · {formatGoalTime(goal)}
+            </AppText>
+            {note ? (
+              <AppText variant="meta" numberOfLines={1} color={colors.muted}>
+                {note}
+              </AppText>
+            ) : null}
+          </View>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={goal.completed ? `Reopen ${goal.title}` : `Mark ${goal.title} complete`}
+          onPress={onToggleComplete}
+          hitSlop={10}
+          style={({ pressed }) => [styles.statusButton, pressed && styles.pressed]}
+        >
+          <StatusIcon completed={goal.completed} />
+        </Pressable>
       </View>
+      {expanded ? (
+        <>
+          {latestLog ? (
+            <View style={[styles.latestLog, { backgroundColor: colors.sunken }]}>
+              <AppText variant="journal" color={colors.muted} numberOfLines={2} style={styles.latestLogText}>
+                {latestLog.reflection}
+              </AppText>
+            </View>
+          ) : null}
+          <View style={styles.goalActions}>
+            <Button label="Reflect" variant="soft" compact onPress={onReflect} style={styles.flex} />
+            <Button label="View" variant="secondary" compact onPress={onView} style={styles.flex} />
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -203,7 +235,10 @@ const styles = StyleSheet.create({
   tile: { borderRadius: 12, alignItems: "center", justifyContent: "center" },
   goalCard: { borderRadius: radius.card, borderWidth: 1, padding: 14, marginBottom: 12 },
   completed: { opacity: 0.7 },
-  goalRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  goalRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  goalMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
+  statusButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -8 },
+  pressed: { opacity: 0.6 },
   goalText: { flex: 1, gap: 2 },
   goalTitle: { fontSize: 16 },
   struck: { textDecorationLine: "line-through" },

@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
 import type { NotificationOut } from "../api";
 import { AppText, Button, EmptyText, Sheet } from "../components/ui";
 import { formatRelativeDate } from "../lib/format";
@@ -8,7 +8,7 @@ import { radius, useTheme } from "../theme";
 /** Screen 12: Notifications. */
 export function NotificationsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { colors } = useTheme();
-  const { notifications, markAllNotificationsRead, acknowledgeNotification } = useAppState();
+  const { notifications, markAllNotificationsRead, clearAllNotifications, acknowledgeNotification } = useAppState();
   const recent = notifications.slice(0, 30);
   const unread = recent.filter((item) => !item.read_at);
   const earlier = recent.filter((item) => item.read_at);
@@ -40,6 +40,13 @@ export function NotificationsSheet({ visible, onClose }: { visible: boolean; onC
     );
   }
 
+  function confirmClearAll() {
+    Alert.alert("Clear all notifications?", "Upcoming reminders will still arrive on time.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Clear all", style: "destructive", onPress: clearAllNotifications },
+    ]);
+  }
+
   return (
     <Sheet
       visible={visible}
@@ -55,7 +62,7 @@ export function NotificationsSheet({ visible, onClose }: { visible: boolean; onC
         ) : null
       }
     >
-      {recent.length === 0 ? <EmptyText>No notifications yet.</EmptyText> : null}
+      {recent.length === 0 ? <EmptyText>You're all caught up.</EmptyText> : null}
       {unread.map((item) => renderItem(item, false))}
       {earlier.length > 0 ? (
         <AppText variant="eyebrow" style={styles.group}>
@@ -63,6 +70,9 @@ export function NotificationsSheet({ visible, onClose }: { visible: boolean; onC
         </AppText>
       ) : null}
       {earlier.map((item) => renderItem(item, true))}
+      {recent.length > 0 ? (
+        <Button label="Clear all" variant="secondary" onPress={confirmClearAll} style={styles.clearAll} />
+      ) : null}
     </Sheet>
   );
 }
@@ -76,4 +86,5 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   actions: { flexDirection: "row", gap: 10, marginTop: 6 },
   group: { marginTop: 12, marginBottom: 10 },
+  clearAll: { marginTop: 8 },
 });

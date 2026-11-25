@@ -410,5 +410,5 @@ export const styles = StyleSheet.create({
   sheetTitle: { fontSize: 24 },
   sheetClose: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   sheetBody: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 32 },
-  sheetFooter: { paddingHorizontal: 20, paddingTop: 12 },
+  sheetFooter: { paddingHorizontal: 20, paddingTop: 12, flexDirection: "row", gap: 10 },
 });
