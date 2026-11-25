@@ -1,8 +1,8 @@
 """A task's pending reminder must follow the task.
 
 Before goal_id existed on notifications, rescheduling left the reminder at
-the old time and completing or deleting the task left it firing. Telegram
-delivery would have made that visible, so these rules are pinned here.
+the old time and completing or deleting the task left it firing, so these
+rules are pinned here.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -20,8 +20,8 @@ class Obj:
         self.__dict__.update(kw)
 
 
-def user(in_app=True, chat_id=None):
-    return Obj(id=uuid4(), in_app_notifications_enabled=in_app, telegram_chat_id=chat_id)
+def user(in_app=True):
+    return Obj(id=uuid4(), in_app_notifications_enabled=in_app)
 
 
 def goal(**kw):
@@ -53,9 +53,9 @@ def test_completed_task_has_no_reminder():
     assert build_reminder(goal(completed=True), user()) is None
 
 
-def test_telegram_alone_is_enough_to_want_reminders():
-    assert reminders_wanted(user(in_app=False, chat_id=12345))
-    assert not reminders_wanted(user(in_app=False, chat_id=None))
+def test_reminders_follow_the_in_app_setting():
+    assert reminders_wanted(user(in_app=True))
+    assert not reminders_wanted(user(in_app=False))
 
 
 # --- update_goal keeps the pending reminder in step ------------------------

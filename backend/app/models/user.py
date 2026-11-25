@@ -15,7 +15,6 @@
 import uuid
 
 from sqlalchemy import (
-    BigInteger,
     Boolean,
     Column,
     Date,
@@ -23,7 +22,6 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
-    Text,
     UniqueConstraint,
     func,
 )
@@ -57,26 +55,10 @@ class User(Base):
     token_version = Column(Integer, nullable=False, default=0, server_default="0")
     password_reset_token_hash = Column(String, nullable=True)
     password_reset_expires_at = Column(DateTime(timezone=True), nullable=True)
-    # Telegram reminders. The chat id is set when the user presses Start in
-    # the bot with a valid one-time link token (hashed, short-lived).
-    telegram_chat_id = Column(BigInteger, nullable=True, unique=True)
-    telegram_linked_at = Column(DateTime(timezone=True), nullable=True)
-    telegram_link_token_hash = Column(String, nullable=True)
-    telegram_link_expires_at = Column(DateTime(timezone=True), nullable=True)
-    # What the bot expects next from this chat, e.g. "reflect:<goal id>" after
-    # the Reflect button, with any text it is holding (a thought awaiting
-    # "which task?"). Short-lived: ignored after telegram_pending_expires_at.
-    telegram_pending = Column(String(80), nullable=True)
-    telegram_pending_text = Column(Text, nullable=True)
-    telegram_pending_expires_at = Column(DateTime(timezone=True), nullable=True)
-    # IANA zone reported by the user's browser; "today" and times in bot
-    # messages use it. None until the web app has reported one.
+    # IANA zone reported by the user's browser. None until the web app has
+    # reported one.
     timezone = Column(String(64), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-
-    @property
-    def telegram_linked(self) -> bool:
-        return self.telegram_chat_id is not None
 
 
 class OAuthIdentity(Base):

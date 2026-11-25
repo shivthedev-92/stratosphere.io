@@ -144,17 +144,6 @@ export type ProgressDailyOut = {
   days: { date: string; done: number; not_done: number; meaningful: number }[];
 };
 
-export type TelegramStatusOut = {
-  available: boolean;
-  linked: boolean;
-  linked_at: string | null;
-};
-
-export type TelegramLinkOut = {
-  url: string;
-  expires_at: string;
-};
-
 async function request<T>(path: string, token?: string, init: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -208,13 +197,6 @@ export const api = {
 
   progressDaily: (token: string, timeZone: string, days = 112) =>
     request<ProgressDailyOut>(`/progress/daily?tz=${encodeURIComponent(timeZone)}&days=${days}`, token),
-
-  telegramStatus: (token: string) => request<TelegramStatusOut>("/me/telegram", token),
-
-  telegramLink: (token: string) =>
-    request<TelegramLinkOut>("/me/telegram/link", token, { method: "POST" }),
-
-  telegramUnlink: (token: string) => request<void>("/me/telegram", token, { method: "DELETE" }),
 
   notifications: (token: string) => request<NotificationOut[]>("/notifications", token),
 

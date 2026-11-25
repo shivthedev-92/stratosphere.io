@@ -49,7 +49,7 @@ export type UserOut = {
   date_of_birth: string | null;
   in_app_notifications_enabled: boolean;
   avatar_id: string | null;
-  /** IANA zone the browser last reported; the Telegram bot uses it. */
+  /** IANA zone the browser last reported. */
   timezone?: string | null;
   created_at: string;
 };
@@ -184,17 +184,6 @@ export type ChecklistCreate = {
   items: string[];
 };
 
-export type TelegramStatusOut = {
-  available: boolean;
-  linked: boolean;
-  linked_at: string | null;
-};
-
-export type TelegramLinkOut = {
-  url: string;
-  expires_at: string;
-};
-
 export type GoalLogOut = {
   id: string;
   goal_id: string;
@@ -320,10 +309,6 @@ export const api = {
   progressDaily: (timeZone: string) =>
     request<ProgressDailyOut>(`/progress/daily?tz=${encodeURIComponent(timeZone)}&days=371`),
 
-  telegramStatus: () => request<TelegramStatusOut>("/me/telegram"),
-  telegramLink: () => request<TelegramLinkOut>("/me/telegram/link", { method: "POST" }),
-  telegramUnlink: () => request<void>("/me/telegram", { method: "DELETE" }),
-  telegramTest: () => request<void>("/me/telegram/test", { method: "POST" }),
   signup: (email: string, password: string, name: string) =>
     request<TokenOut>("/auth/signup", {
       method: "POST",

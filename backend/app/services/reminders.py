@@ -14,8 +14,8 @@
 """Task reminders: one pending reminder per timed task, kept in step with it.
 
 A reminder is a Notification row with category="reminder", due_at set to
-the task's scheduled time, and goal_id pointing at the task. Delivery
-(in-app bell, Telegram) reads these rows; this module decides which rows
+the task's scheduled time, and goal_id pointing at the task. The in-app
+bell reads these rows; this module decides which rows
 should exist.
 """
 
@@ -27,11 +27,8 @@ from app.models.user import User
 
 
 def reminders_wanted(user: User) -> bool:
-    """A reminder is worth creating if any channel will deliver it."""
-    return bool(
-        getattr(user, "in_app_notifications_enabled", False)
-        or getattr(user, "telegram_chat_id", None) is not None
-    )
+    """A reminder is worth creating if the in-app bell will show it."""
+    return bool(getattr(user, "in_app_notifications_enabled", False))
 
 
 def build_reminder(goal: Goal, user: User) -> Notification | None:
@@ -55,13 +52,12 @@ def build_reminder(goal: Goal, user: User) -> Notification | None:
 def sync_goal_reminder(db: Session, goal: Goal, user: User) -> None:
     """Replace the task's pending reminder with one matching its current state.
 
-    "Pending" means not yet delivered to Telegram and not acknowledged in the
-    app. Delivered or acknowledged reminders are history and are left alone.
+    "Pending" means not yet acknowledged in the app. Acknowledged reminders
+    are history and are left alone.
     """
     db.query(Notification).filter(
         Notification.goal_id == goal.id,
         Notification.category == "reminder",
-        Notification.telegram_sent_at.is_(None),
         Notification.acknowledged_at.is_(None),
     ).delete(synchronize_session=False)
     reminder = build_reminder(goal, user)

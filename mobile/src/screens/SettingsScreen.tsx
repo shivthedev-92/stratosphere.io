@@ -1,9 +1,7 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { useFocusEffect } from "@react-navigation/native";
-import { CaretRight, Check, EnvelopeSimple, Moon, ShieldCheck, Sun, TelegramLogo, DeviceMobile, type Icon } from "phosphor-react-native";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
-import { api, type TelegramStatusOut } from "../api";
+import { CaretRight, Check, EnvelopeSimple, Moon, ShieldCheck, Sun, DeviceMobile, type Icon } from "phosphor-react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { Linking, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
 import { PushedHeader, Screen } from "../components/common";
 import { AppText, Button, Card, ErrorText, Field, FieldLabel, Segmented, Sheet, UserAvatar } from "../components/ui";
 import { WEB_URL } from "../config";
@@ -28,16 +26,8 @@ const AVATAR_GROUPS = [
 /** Screen 13: Settings (pushed). */
 export function SettingsScreen({ navigation }: RootScreenProps<"Settings">) {
   const { colors, preference, setPreference } = useTheme();
-  const { token, user, saveProfile, signOut, loading } = useAppState();
+  const { user, saveProfile, signOut, loading } = useAppState();
   const [sheet, setSheet] = useState<"profile" | "avatar" | "contact" | null>(null);
-  const [telegram, setTelegram] = useState<TelegramStatusOut | null>(null);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!token) return;
-      api.telegramStatus(token).then(setTelegram).catch(() => setTelegram(null));
-    }, [token]),
-  );
 
   if (!user) return null;
   const current = user;
@@ -50,32 +40,6 @@ export function SettingsScreen({ navigation }: RootScreenProps<"Settings">) {
       in_app_notifications_enabled: enabled,
     });
   }
-
-  async function handleTelegram() {
-    if (!token || !telegram?.available) return;
-    if (telegram.linked) {
-      Alert.alert("Telegram reminders", "Stop sending reminders to Telegram?", [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Disconnect",
-          style: "destructive",
-          onPress: async () => {
-            await api.telegramUnlink(token);
-            setTelegram(await api.telegramStatus(token));
-          },
-        },
-      ]);
-      return;
-    }
-    try {
-      const link = await api.telegramLink(token);
-      await Linking.openURL(link.url);
-    } catch {
-      Alert.alert("Telegram reminders", "Could not open Telegram. Try again from the web app.");
-    }
-  }
-
-  const telegramValue = !telegram ? "" : !telegram.available ? "Unavailable" : telegram.linked ? "Connected" : "Connect";
 
   return (
     <>
@@ -167,7 +131,6 @@ export function SettingsScreen({ navigation }: RootScreenProps<"Settings">) {
         </View>
 
         <Group>
-          <Row label="Telegram reminders" icon={TelegramLogo} value={telegramValue} onPress={telegram?.available ? handleTelegram : undefined} />
           <Row label="Contact us" icon={EnvelopeSimple} onPress={() => setSheet("contact")} last={!WEB_URL} />
           {WEB_URL ? (
             <Row label="Privacy" icon={ShieldCheck} onPress={() => Linking.openURL(`${WEB_URL}/privacy`)} last />

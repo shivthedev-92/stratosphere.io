@@ -65,7 +65,6 @@ class FakeUser:
     def __init__(self, user_id):
         self.id = user_id
         self.in_app_notifications_enabled = False
-        self.telegram_chat_id = None
 
 
 def test_update_goal_changes_owned_goal_fields():

@@ -144,14 +144,3 @@ class TimezoneUpdate(BaseModel):
         except (ZoneInfoNotFoundError, ValueError) as exc:
             raise ValueError("Unknown time zone") from exc
         return value
-
-
-class TelegramStatusOut(BaseModel):
-    available: bool
-    linked: bool
-    linked_at: datetime | None
-
-
-class TelegramLinkOut(BaseModel):
-    url: str
-    expires_at: datetime

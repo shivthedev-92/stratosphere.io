@@ -34,10 +34,6 @@ export default function PrivacyPage() {
                 Messages that trigger our crisis safety check are never sent to the AI.
               </li>
               <li>
-                <span className="font-semibold text-fg">Telegram</span>, only if you connect it in Settings, delivers
-                your reminders. It receives your first name and the task title, nothing else. You can disconnect at any time.
-              </li>
-              <li>
                 <span className="font-semibold text-fg">Microsoft Azure</span> hosts the app and its database in India.
                 Nightly database backups are kept in encrypted Azure storage for 30 days.
               </li>

@@ -50,7 +50,6 @@ import { carriedOverLabel, getGoalEffectiveDate, isCarriedOver } from "@/lib/car
 import { DayIcon, PriorityIcon } from "@/components/icons";
 import { MotivationalBanner } from "@/components/motivational-banner";
 import { DashboardSkeleton } from "@/components/page-skeletons";
-import { TelegramSettings } from "@/components/telegram-settings";
 import { ThemeSwitcher } from "@/components/theme";
 import { AvatarPicker, UserAvatar } from "@/components/avatar-picker";
 import { ProgressSystem } from "@/components/progress-system";
@@ -228,7 +227,7 @@ export default function DashboardPage() {
     ])
       .then(([userData, goalData, logData, notificationData, notificationSummary, dueNotificationData]) => {
         setUser(userData);
-        // Telegram works out "today" and "tomorrow 6pm" in this zone.
+        // Keep the account's time zone in step with the browser.
         const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
         if (browserZone && browserZone !== userData.timezone) {
           api.updateTimezone(browserZone).catch(() => undefined); // best effort; retried next visit
@@ -731,7 +730,6 @@ export default function DashboardPage() {
                 </p>
                 <ThemeSwitcher className="mt-4 max-w-md" />
               </div>
-              <TelegramSettings />
               <div className="mt-6 rounded-card border border-line bg-surface p-4">
                 <h3 className="text-base font-bold">Contact us</h3>
                 <p className="mt-1 text-sm text-fg-muted">
