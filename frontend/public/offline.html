@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>You're offline — Stratosphere</title>
+    <style>
+      :root { color-scheme: dark light; --bg: #0B0A14; --fg: #F4F2FF; --muted: #B4B0C8; }
+      @media (prefers-color-scheme: light) { :root { --bg: #F7F5F1; --fg: #16151F; --muted: #5C586B; } }
+      body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; box-sizing: border-box; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; text-align: center; }
+      h1 { margin: 0; font-size: 26px; }
+      p { margin: 0; max-width: 34ch; color: var(--muted); }
+      a { margin-top: 12px; padding: 12px 22px; border-radius: 14px; background: #5B4CF0; color: #fff; font-weight: 600; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <h1>You're offline</h1>
+    <p>Stratosphere needs a connection to load your day. Your saved tasks and reflections are safe.</p>
+    <!-- An empty href reloads the page the person was trying to open. -->
+    <a href="">Try again</a>
+  </body>
+</html>

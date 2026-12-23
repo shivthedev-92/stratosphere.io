@@ -13,9 +13,10 @@
 // ############################################################################
 
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Instrument_Sans, Newsreader } from "next/font/google";
 import "./globals.css";
+import { ServiceWorker } from "@/components/service-worker";
 import { THEME_INIT_SCRIPT } from "@/lib/theme-script";
 
 // Design system type: Instrument Sans for UI, Newsreader italic for the daily
@@ -38,6 +39,15 @@ export const metadata: Metadata = {
   title: "Stratosphere — Your Productivity Coach",
   description: "Build habits, manage your day, and find your rhythm — guilt-free.",
   // Icons come from the app/ file conventions: icon.svg, apple-icon.png, favicon.ico.
+  // iOS home-screen app; app/manifest.ts covers the other platforms.
+  appleWebApp: { capable: true, title: "Stratosphere", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F7F5F1" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B0A14" },
+  ],
 };
 
 
@@ -71,7 +81,10 @@ export default function RootLayout({
         {/* nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <ServiceWorker />
+      </body>
     </html>
   );
 }
