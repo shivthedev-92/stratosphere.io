@@ -88,7 +88,7 @@ const TOUR_STEPS: TourStep[] = [
   {
     target: "settings",
     title: "Find this tour again",
-    body: "Open Settings any time to replay the tour, change the look, or delete your account.",
+    body: "Open Settings any time to replay the tour, add another example, or change the look.",
   },
   {
     target: "task",
@@ -410,6 +410,20 @@ export default function DashboardPage() {
     setShowNotifications(false);
     handleFilterChange("today");
     setShowTour(true);
+  }
+
+  async function handleAddHabitSample() {
+    setShowSettings(false);
+    setError("");
+    setSaving(true);
+    try {
+      const goal = await api.addHabitSample();
+      router.push(`/tasks/${goal.id}`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not add the example");
+    } finally {
+      setSaving(false);
+    }
   }
 
   function closeTour() {
@@ -771,6 +785,20 @@ export default function DashboardPage() {
                   className="mt-4 rounded-control border border-line-strong px-4 py-2 text-sm font-semibold transition-colors hover:border-fg-subtle"
                 >
                   Take the tour
+                </button>
+              </div>
+              <div className="mt-6 rounded-card border border-line bg-field p-4">
+                <h3 className="text-base font-bold">Another example</h3>
+                <p className="mt-1 text-sm text-fg-muted">
+                  A made-up story about quitting smoking, told as a thought trail. It&apos;s added as a task you can delete.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleAddHabitSample}
+                  disabled={saving}
+                  className="mt-4 rounded-control border border-line-strong px-4 py-2 text-sm font-semibold transition-colors hover:border-fg-subtle disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Add the example
                 </button>
               </div>
               <div className="mt-6 rounded-card border border-line bg-surface p-4">

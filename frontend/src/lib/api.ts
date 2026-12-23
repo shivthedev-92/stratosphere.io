@@ -407,6 +407,9 @@ export const api = {
       body: JSON.stringify(goal),
     }),
 
+  /** Adds the optional habit example, or returns it if it is already there. */
+  addHabitSample: () => request<GoalOut>("/goals/samples/habit", { method: "POST" }),
+
   updateGoal: (goalId: string, goal: GoalUpdate) =>
     request<GoalOut>(`/goals/${goalId}`, {
       method: "PATCH",

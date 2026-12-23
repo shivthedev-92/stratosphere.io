@@ -19,6 +19,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -39,6 +40,7 @@ from app.schemas.chat import (
 )
 from app.services.ai_coach import get_coach
 from app.services.coach_budget import enforce_daily_limit, trim_history
+from app.services.onboarding import SAMPLE_TITLES
 from app.services.safety import (
     CRISIS_MESSAGE,
     build_crisis_notice,
@@ -226,16 +228,20 @@ def get_owned_goal(goal_id: UUID, current_user: User, db: Session) -> Goal:
 
 
 def build_task_context(current_user: User, db: Session, focus_goal_id: UUID | None = None) -> str:
+    # Samples are made-up stories; Aster must not take them for the user's life.
+    sample_ids = select(Goal.id).where(
+        Goal.user_id == current_user.id, Goal.title.in_(SAMPLE_TITLES)
+    )
     goals = (
         db.query(Goal)
-        .filter(Goal.user_id == current_user.id)
+        .filter(Goal.user_id == current_user.id, Goal.id.not_in(sample_ids))
         .order_by(Goal.created_at.desc())
         .limit(25)
         .all()
     )
     logs = (
         db.query(GoalLog)
-        .filter(GoalLog.user_id == current_user.id)
+        .filter(GoalLog.user_id == current_user.id, GoalLog.goal_id.not_in(sample_ids))
         .order_by(GoalLog.created_at.desc())
         .limit(50)
         .all()

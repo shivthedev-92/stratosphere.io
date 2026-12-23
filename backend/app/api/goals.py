@@ -24,6 +24,7 @@ from app.models.goal import Goal, GoalLog
 from app.models.notification import Notification
 from app.models.user import User
 from app.schemas.goal import GoalCreate, GoalLogCreate, GoalLogOut, GoalOut, GoalUpdate
+from app.services.onboarding import HABIT_SAMPLE, add_sample_task
 from app.services.reminders import build_reminder, sync_goal_reminder
 from app.services.safety import build_crisis_notice, detect_crisis
 
@@ -76,6 +77,24 @@ def create_goal(
         )
     db.commit()
     db.refresh(goal)
+    return goal
+
+
+@router.post("/samples/habit", response_model=GoalOut)
+def add_habit_sample(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Goal:
+    """Add the optional habit example, or return it if the user still has it."""
+    goal = (
+        db.query(Goal)
+        .filter(Goal.user_id == current_user.id, Goal.title == HABIT_SAMPLE.title)
+        .first()
+    )
+    if goal is None:
+        goal = add_sample_task(db, current_user, HABIT_SAMPLE)
+        db.commit()
+        db.refresh(goal)
     return goal
 
 
