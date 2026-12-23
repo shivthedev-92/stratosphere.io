@@ -32,6 +32,7 @@ from app.security import (
     hash_password,
     verify_password,
 )
+from app.services.onboarding import add_sample_task
 from app.services.password_reset import (
     RESET_REQUEST_MESSAGE,
     prepare_password_reset_email,
@@ -57,6 +58,8 @@ def signup(data: SignupIn, response: Response, db: Session = Depends(get_db)) ->
         hashed_password=hash_password(data.password),
     )
     db.add(user)
+    db.flush()
+    add_sample_task(db, user)
     db.commit()
     db.refresh(user)
     token = create_access_token(str(user.id), user.token_version)

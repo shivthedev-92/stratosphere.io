@@ -2,7 +2,7 @@
 
 import { CrisisOverlay } from "@/components/crisis-notice";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import { BackgroundShell } from "@/components/background-shell";
 import {
@@ -18,6 +18,7 @@ import { ChecklistForm } from "@/components/checklist-form";
 import { TaskJournalSkeleton, TimelineEntrySkeleton } from "@/components/page-skeletons";
 import { PriorityIcon } from "@/components/icons";
 import { TaskActionButton } from "@/components/task-action-button";
+import { Tour, type TourStep } from "@/components/tour";
 import {
   api,
   type ChecklistCreate,
@@ -33,6 +34,25 @@ const ENTRY_TABS = [
   { id: "checklist", label: "Checklist", icon: ListChecks },
 ] as const;
 type EntryTab = (typeof ENTRY_TABS)[number]["id"];
+
+// The second half of the dashboard tour, which links here with ?tour=1.
+const TOUR_STEPS: TourStep[] = [
+  {
+    target: "thought-trail",
+    title: "The thought trail",
+    body: "The newest thought is on top. Read from the bottom up to see how a stuck task turned into a next step.",
+  },
+  {
+    target: "add-entry",
+    title: "Add your next thought",
+    body: "Note what changed, what is in the way, or what you decided. Use a checklist for smaller steps. Leave out confidential details.",
+  },
+  {
+    target: "complete-task",
+    title: "Finish it",
+    body: "Mark the task complete when it's done. If this is the sample, you can delete it from the dashboard.",
+  },
+];
 
 type TimelineEntry =
   | { kind: "log"; createdAt: string; log: GoalLogOut }
@@ -90,6 +110,7 @@ export default function TaskJournalPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const showTour = useSearchParams().has("tour");
 
   useEffect(() => {
     Promise.all([api.goal(goalId), api.goalLogsForGoal(goalId)])
@@ -119,6 +140,10 @@ export default function TaskJournalPage() {
       })
       .finally(() => setChecklistsLoading(false));
   }, [goalId]);
+
+  function closeTour() {
+    router.replace(`/tasks/${goalId}`, { scroll: false }); // so a refresh doesn't replay it
+  }
 
   const [safetyNotice, setSafetyNotice] = useState<SafetyNoticeOut | null>(null);
 
@@ -229,6 +254,9 @@ export default function TaskJournalPage() {
       {safetyNotice && (
         <CrisisOverlay notice={safetyNotice} onClose={() => setSafetyNotice(null)} />
       )}
+      {showTour && !checklistsLoading && (
+        <Tour steps={TOUR_STEPS} finishLabel="Got it" onSkip={closeTour} onFinish={closeTour} />
+      )}
     <BackgroundShell className="min-h-screen text-fg" showSwitcher>
       <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-8 sm:py-10">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -266,6 +294,7 @@ export default function TaskJournalPage() {
               </span>
             </div>
           </div>
+          <div data-tour="complete-task" className="self-start sm:self-auto">
           <TaskActionButton
             icon={goal.completed ? ArrowCounterClockwise : CheckCircle}
             label={goal.completed ? "Reopen task" : "Mark task complete"}
@@ -274,6 +303,7 @@ export default function TaskJournalPage() {
             disabled={saving}
             onClick={() => handleSetCompleted(!goal.completed)}
           />
+          </div>
         </header>
 
         {goal.notes && (
@@ -294,7 +324,7 @@ export default function TaskJournalPage() {
         )}
 
         <section className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
-          <div className="rounded-card border border-line bg-surface p-5 shadow-lg shadow-tint backdrop-blur">
+          <div data-tour="add-entry" className="rounded-card border border-line bg-surface p-5 shadow-lg shadow-tint backdrop-blur">
             <h2 className="sr-only">Add to the journal</h2>
             <div role="tablist" aria-label="Add to the journal" className="grid grid-cols-2 gap-1 rounded-control bg-raised p-1">
               {ENTRY_TABS.map(({ id, label, icon: Icon }) => {
@@ -401,7 +431,7 @@ export default function TaskJournalPage() {
             </div>
           </div>
 
-          <section className="rounded-card border border-line bg-surface p-5 shadow-lg shadow-tint backdrop-blur">
+          <section data-tour="thought-trail" className="rounded-card border border-line bg-surface p-5 shadow-lg shadow-tint backdrop-blur">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <h2 className="text-base font-semibold">Journal timeline</h2>

@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
 from app.config import settings
+from app.models.goal import Goal
 from app.models.user import OAuthIdentity, User
 from app.services import oauth
 
@@ -176,6 +177,7 @@ class FakeDB:
     def __init__(self, users=(), identities=()):
         self.users = list(users)
         self.identities = list(identities)
+        self.other_rows = []
 
     def query(self, model):
         return FakeQuery(self.users if model is User else self.identities)
@@ -188,6 +190,8 @@ class FakeDB:
             row.id = row.id or uuid.uuid4()
             if row not in self.users:
                 self.users.append(row)
+        elif not isinstance(row, OAuthIdentity):
+            self.other_rows.append(row)
         elif row not in self.identities:
             self.identities.append(row)
 
@@ -212,6 +216,8 @@ def test_new_identity_creates_passwordless_user():
     assert [(i.provider, i.subject, i.user_id) for i in db.identities] == [
         ("google", "subject-123", user.id)
     ]
+    # New accounts start with the sample task.
+    assert [row.user_id for row in db.other_rows if isinstance(row, Goal)] == [user.id]
 
 
 def test_existing_email_is_linked_not_duplicated():
@@ -223,6 +229,7 @@ def test_existing_email_is_linked_not_duplicated():
     existing.token_version = 3
     assert oauth.resolve_user(db, IDENTITY) is existing
     assert len(db.users) == 1
+    assert db.other_rows == []
     assert {i.provider for i in db.identities} == {"microsoft", "google"}
     # Already verified through Microsoft: nothing is revoked.
     assert existing.token_version == 3

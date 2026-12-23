@@ -57,11 +57,45 @@ import { ProgressSystem } from "@/components/progress-system";
 import { ReflectGoalModal } from "@/components/reflect-goal-modal";
 import { TaskActionButton } from "@/components/task-action-button";
 import { TaskDetailModal } from "@/components/task-detail-modal";
+import { Tour, type TourStep } from "@/components/tour";
+import { markTourSeen, shouldStartTour } from "@/lib/tour";
 
 const priorities: Priority[] = ["low", "medium", "high"];
 type ActionItemView = "list" | "cards";
 type ActionFilter = "today" | "upcoming" | "all";
 const ACTION_VIEW_KEY = "stratosphere-action-item-view";
+
+const TOUR_STEPS: TourStep[] = [
+  {
+    title: "Welcome to Stratosphere",
+    body: "Get work out of your head, choose what matters today, and finish it. This takes about a minute.",
+  },
+  {
+    target: "add-task",
+    title: "Add a task",
+    body: "Write down what needs doing and set a priority. Add a time only if it really has one.",
+  },
+  {
+    target: "task-actions",
+    title: "Think, finish, change",
+    body: "These buttons add a thought, mark the task complete, edit it, or delete it.",
+  },
+  {
+    target: "progress",
+    title: "See your progress",
+    body: "Days when you finish something light up. Quiet days are never marked as failures.",
+  },
+  {
+    target: "settings",
+    title: "Find this tour again",
+    body: "Open Settings any time to replay the tour, change the look, or delete your account.",
+  },
+  {
+    target: "task",
+    title: "Every task keeps a thought trail",
+    body: "Open a task to see how your thinking moved from stuck to a clear next step. Take a look at this one.",
+  },
+];
 
 const priorityMeta: Record<Priority, { label: string; chip: string; selected: string }> = {
   low: {
@@ -214,6 +248,7 @@ export default function DashboardPage() {
   const [expandedReflections, setExpandedReflections] = useState<Set<string>>(() => new Set());
   const [actionFilter, setActionFilter] = useState<ActionFilter>("today");
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<string | null>(null);
+  const [showTour, setShowTour] = useState(false);
   const addCardRef = useRef<HTMLElement>(null);
   const [actionListHeight, setActionListHeight] = useState<number | null>(null);
 
@@ -245,6 +280,7 @@ export default function DashboardPage() {
           ),
         ]);
         setUnreadNotifications(Math.max(notificationSummary.unread_count, dueNotificationData.length));
+        if (shouldStartTour(userData)) setShowTour(true);
       })
       .catch(() => router.push("/login"))
       .finally(() => setLoading(false));
@@ -367,6 +403,18 @@ export default function DashboardPage() {
   function handleFilterChange(filter: ActionFilter) {
     setActionFilter(filter);
     setSelectedCalendarDate(null);
+  }
+
+  function replayTour() {
+    setShowSettings(false);
+    setShowNotifications(false);
+    handleFilterChange("today");
+    setShowTour(true);
+  }
+
+  function closeTour() {
+    if (user) markTourSeen(user.id);
+    setShowTour(false);
   }
 
   function startReflection(goal: GoalOut, justCompleted = false) {
@@ -520,6 +568,7 @@ export default function DashboardPage() {
     actionFilter === "today" && !selectedCalendarDate
       ? groupTodayView(visibleGoals)
       : groupGoalsByDate(visibleGoals);
+  const firstGoalId = groupedGoals[0]?.goals[0]?.id; // the task the tour points at
   const now = new Date();
   const latestLogByGoalId = goalLogs.reduce<Record<string, GoalLogOut>>((latestLogs, log) => {
     const current = latestLogs[log.goal_id];
@@ -576,6 +625,7 @@ export default function DashboardPage() {
               Life Coach
             </Link>
             <button
+              data-tour="settings"
               onClick={() => setShowSettings(true)}
               className="rounded-control border border-line-strong px-4 py-2 text-sm font-semibold transition-colors hover:border-fg-subtle"
             >
@@ -712,6 +762,17 @@ export default function DashboardPage() {
                 <ThemeSwitcher className="mt-4 max-w-md" />
               </div>
               <TelegramSettings />
+              <div className="mt-6 rounded-card border border-line bg-field p-4">
+                <h3 className="text-base font-bold">Product tour</h3>
+                <p className="mt-1 text-sm text-fg-muted">A one-minute walk through the main parts of the app.</p>
+                <button
+                  type="button"
+                  onClick={replayTour}
+                  className="mt-4 rounded-control border border-line-strong px-4 py-2 text-sm font-semibold transition-colors hover:border-fg-subtle"
+                >
+                  Take the tour
+                </button>
+              </div>
               <div className="mt-6 rounded-card border border-line bg-surface p-4">
                 <h3 className="text-base font-bold">Contact us</h3>
                 <p className="mt-1 text-sm text-fg-muted">
@@ -757,7 +818,7 @@ export default function DashboardPage() {
               Capture the goal and the moment where it may naturally fit today.
             </p>
 
-            <form onSubmit={handleCreateGoal} className="mt-5 space-y-4">
+            <form data-tour="add-task" onSubmit={handleCreateGoal} className="mt-5 space-y-4">
               <label className="block">
                 <span className="mb-1 block text-sm text-fg-muted">Title</span>
                 <input
@@ -944,6 +1005,7 @@ export default function DashboardPage() {
                           return (
                           <article
                             key={goal.id}
+                            data-tour={goal.id === firstGoalId ? "task" : undefined}
                             className={
                               actionItemView === "cards"
                                 ? "rounded-card border border-line bg-surface p-4"
@@ -1051,6 +1113,7 @@ export default function DashboardPage() {
                               )}
                               </div>
                               <div
+                                data-tour={goal.id === firstGoalId ? "task-actions" : undefined}
                                 className={`flex shrink-0 items-center gap-2 ${
                                   actionItemView === "cards" ? "justify-end" : ""
                                 }`}
@@ -1097,12 +1160,26 @@ export default function DashboardPage() {
           </section>
         </div>
 
-        <ProgressSystem goals={goals} logs={goalLogs} />
+        <div data-tour="progress">
+          <ProgressSystem goals={goals} logs={goalLogs} />
+        </div>
         <CompletedReflectionsTable goals={goals} logs={goalLogs} onReuseGoal={handleReuseGoal} />
       </div>
 
       {safetyNotice && (
         <CrisisOverlay notice={safetyNotice} onClose={() => setSafetyNotice(null)} />
+      )}
+
+      {showTour && (
+        <Tour
+          steps={TOUR_STEPS}
+          finishLabel={firstGoalId ? "Open the task" : "Done"}
+          onSkip={closeTour}
+          onFinish={() => {
+            closeTour();
+            if (firstGoalId) router.push(`/tasks/${firstGoalId}?tour=1`);
+          }}
+        />
       )}
 
       {activeGoal && (

@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models.user import OAuthIdentity, User
+from app.services.onboarding import add_sample_task
 
 STATE_COOKIE_NAME = "stratosphere_oauth"
 STATE_TTL = timedelta(minutes=10)
@@ -264,6 +265,7 @@ def resolve_user(db: Session, identity: VerifiedIdentity) -> User:
         user = User(email=identity.email, name=identity.name, hashed_password=None)
         db.add(user)
         db.flush()
+        add_sample_task(db, user)
     elif db.query(OAuthIdentity).filter(OAuthIdentity.user_id == user.id).first() is None:
         _claim_unverified_account(user)
     db.add(
